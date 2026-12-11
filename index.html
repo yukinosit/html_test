@@ -3,663 +3,966 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>みんなで作るハザードマップ - 大阪公立大高専周辺</title>
-    
+    <title>大阪公立大高専 みんなのハザードマップ</title>
+
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- Leaflet CSS -->
+
+    <!-- Google Fonts (Inter & Noto Sans JP) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <!-- Leaflet CSS & JS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-    <!-- Leaflet JS -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
     <style>
-        /* カスタムマーカー用のスタイル */
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+        }
+
+        /* 地図コンテナが潰れないように確保 */
+        #map {
+            min-height: 300px;
+            z-index: 0;
+        }
+
+        /* 追加モード時のカーソル強制適用 */
+        #map.add-mode-cursor,
+        #map.add-mode-cursor .leaflet-grab,
+        #map.add-mode-cursor .leaflet-interactive {
+            cursor: crosshair !important;
+        }
+
+        /* カスタムマーカー（ピン型） */
         .custom-marker-icon {
             background: none;
             border: none;
         }
         .marker-pin {
-            width: 32px;
-            height: 32px;
+            width: 34px;
+            height: 34px;
             border-radius: 50% 50% 50% 0;
             position: absolute;
             transform: rotate(-45deg);
             left: 50%;
             top: 50%;
-            margin: -16px 0 0 -16px;
-            box-shadow: -2px 2px 6px rgba(0,0,0,0.4);
+            margin: -34px 0 0 -17px;
+            box-shadow: -2px 3px 8px rgba(0, 0, 0, 0.35);
             display: flex;
             align-items: center;
             justify-content: center;
+            border: 2px solid #ffffff;
+            transition: transform 0.2s ease;
         }
         .marker-pin::after {
             content: '';
-            width: 14px;
-            height: 14px;
-            background: #fff;
-            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: #ffffff;
             border-radius: 50%;
-            box-shadow: inset 0 1px 2px rgba(0,0,0,0.2);
         }
-        
-        /* ポップアップのスタイル微調整 */
+
+        /* 仮マーカーのアニメーション */
+        .temp-marker-pin {
+            width: 36px;
+            height: 36px;
+            border-radius: 50% 50% 50% 0;
+            position: absolute;
+            transform: rotate(-45deg);
+            left: 50%;
+            top: 50%;
+            margin: -36px 0 0 -18px;
+            background-color: #2563eb;
+            border: 3px solid #ffffff;
+            box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.35);
+            animation: pulsePin 1.2s infinite;
+        }
+        @keyframes pulsePin {
+            0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.6); }
+            70% { box-shadow: 0 0 0 14px rgba(37, 99, 235, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+        }
+
+        /* Leaflet ポップアップのスタイル調整 */
         .leaflet-popup-content-wrapper {
-            border-radius: 0.75rem;
+            border-radius: 1rem;
             padding: 0;
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+            box-shadow: 0 12px 24px -4px rgba(0, 0, 0, 0.18);
         }
         .leaflet-popup-content {
             margin: 0;
-            width: 260px !important;
+            width: 280px !important;
         }
-        .leaflet-popup-tip-container {
-            margin-top: -1px; /* 隙間を埋める */
+        .leaflet-container a.leaflet-popup-close-button {
+            color: #ffffff;
+            top: 8px;
+            right: 8px;
+            font-size: 20px;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.4);
         }
-        
-        /* サイドバーのスクロールバーを非表示にしつつスクロール可能に */
-        .no-scrollbar::-webkit-scrollbar {
-            display: none;
+
+        /* スクロールバーのカスタマイズ */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
         }
-        .no-scrollbar {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f8fafc;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
         }
     </style>
 </head>
-<body class="flex flex-col h-screen bg-gray-100 font-sans text-gray-800 overflow-hidden">
+<body class="flex flex-col h-screen bg-slate-100 text-slate-800 overflow-hidden">
 
-    <!-- Header -->
-    <header class="bg-indigo-700 text-white p-3 md:p-4 shadow-md z-20 flex justify-between items-center relative flex-shrink-0">
-        <div class="flex items-center gap-3">
-            <div class="p-1.5 md:p-2 bg-indigo-800 rounded-lg">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 md:h-6 md:w-6 text-indigo-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
-                </svg>
+    <!-- ==================== ヘッダー ==================== -->
+    <header class="bg-slate-900 text-white px-3 py-2.5 md:px-5 md:py-3 shadow-lg z-30 flex flex-wrap items-center justify-between gap-2 flex-shrink-0">
+        <!-- アプリタイトル -->
+        <div class="flex items-center gap-2.5">
+            <div class="bg-indigo-600 p-2 rounded-xl shadow-inner flex-shrink-0">
+                <i data-lucide="shield-alert" class="w-5 h-5 md:w-6 md:h-6 text-white"></i>
             </div>
             <div>
-                <h1 class="text-base md:text-xl font-bold tracking-wide flex items-center">
-                    ハザードマップ <span class="text-[10px] md:text-xs ml-2 bg-indigo-500 px-1.5 py-0.5 rounded text-indigo-50">DEMO</span>
+                <h1 class="text-sm sm:text-base md:text-lg font-bold tracking-tight leading-tight">
+                    大阪公立大高専 みんなのハザードマップ
                 </h1>
-                <p class="text-[10px] md:text-sm text-indigo-200 hidden md:block">大阪公立大学工業高等専門学校 周辺</p>
+                <div class="flex items-center gap-2 mt-0.5">
+                    <span id="sync-badge" class="inline-flex items-center gap-1.5 text-[11px] text-slate-300">
+                        <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                        <span id="sync-text">接続中...</span>
+                    </span>
+                </div>
             </div>
         </div>
-        <div class="flex items-center gap-2 md:gap-3">
-            <button id="line-share-btn" class="bg-[#06C755] hover:bg-[#05b34c] text-white text-xs md:text-sm px-3 py-1.5 rounded-full font-bold shadow transition-colors flex items-center gap-1.5">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+
+        <!-- モード切替セグメントボタン（大きく分かりやすく） -->
+        <div class="flex items-center bg-slate-800 p-1 rounded-xl border border-slate-700 order-3 md:order-2 w-full md:w-auto">
+            <button type="button" id="btn-mode-view"
+                class="flex-1 md:flex-none flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-indigo-600 text-white shadow-md">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+                <span>閲覧モード（見る）</span>
+            </button>
+            <button type="button" id="btn-mode-add"
+                class="flex-1 md:flex-none flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-300 hover:text-white hover:bg-slate-700/60">
+                <i data-lucide="map-pin-plus" class="w-4 h-4"></i>
+                <span>追加モード（登録する）</span>
+            </button>
+        </div>
+
+        <!-- LINE共有ボタン -->
+        <div class="flex items-center gap-2 order-2 md:order-3">
+            <button type="button" id="btn-line-share"
+                class="bg-[#06C755] hover:bg-[#05b34c] active:scale-95 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl shadow transition-all flex items-center gap-1.5">
+                <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current flex-shrink-0">
                     <path d="M22.5 10.19C22.5 5.25 17.78 1.25 12 1.25S1.5 5.25 1.5 10.19c0 4.43 3.86 8.19 9 8.84.35.07.83.22.95.52.1.28.06.72.03 1.01l-.16 1.01c-.04.25-.19.95.83.52 1.03-.43 5.56-3.28 7.82-5.77 1.63-1.78 2.53-3.9 2.53-6.13z"/>
                 </svg>
-                <span class="hidden sm:inline">LINE共有</span>
+                <span class="hidden sm:inline">LINEで共有</span>
             </button>
-            <div id="auth-status" class="text-xs md:text-sm bg-indigo-800 text-indigo-100 px-2 md:px-3 py-1.5 rounded-full flex items-center gap-1.5 transition-colors duration-300">
-                <span class="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-gray-400 animate-pulse" id="auth-dot"></span>
-                <span id="auth-text" class="hidden sm:inline">接続中...</span>
-            </div>
         </div>
     </header>
 
-    <!-- Main Dashboard Layout -->
+    <!-- ==================== メインダッシュボード ==================== -->
     <main class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
-        
-        <!-- Sidebar / Bottom Panel -->
-        <aside class="w-full md:w-80 lg:w-96 bg-white shadow-[0_0_15px_rgba(0,0,0,0.1)] flex flex-col z-10 order-2 md:order-1 h-[45vh] md:h-full flex-shrink-0">
-            
-            <!-- Instructions & Legend -->
-            <div class="p-4 border-b border-gray-100 bg-gray-50 flex-shrink-0">
-                
-                <!-- Mode Toggle -->
-                <div class="mb-4 bg-white p-1 rounded-xl border border-gray-200 shadow-sm flex text-sm text-center relative z-20">
-                    <button id="mode-view" class="flex-1 py-2 rounded-lg bg-indigo-600 text-white font-bold transition-all shadow-sm">閲覧モード</button>
-                    <button id="mode-add" class="flex-1 py-2 rounded-lg text-gray-500 hover:bg-gray-50 font-bold transition-all">追加モード</button>
+
+        <!-- サイドバー（PC: 左側 / スマホ: 下部パネル） -->
+        <aside class="w-full md:w-80 lg:w-96 bg-white border-t md:border-t-0 md:border-r border-slate-200 flex flex-col z-20 order-2 md:order-1 h-[42vh] md:h-full flex-shrink-0 shadow-lg md:shadow-none">
+
+            <!-- 凡例 & 絞り込みフィルター -->
+            <div class="p-3.5 border-b border-slate-200 bg-slate-50/80 flex-shrink-0 space-y-3">
+                <!-- 凡例 -->
+                <div class="flex items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 shadow-sm flex-1 justify-center">
+                        <span class="w-3 h-3 rounded-full bg-red-500 flex-shrink-0"></span>
+                        <span class="font-bold text-slate-700">危険</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 shadow-sm flex-1 justify-center">
+                        <span class="w-3 h-3 rounded-full bg-amber-500 flex-shrink-0"></span>
+                        <span class="font-bold text-slate-700">注意</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 shadow-sm flex-1 justify-center">
+                        <span class="w-3 h-3 rounded-full bg-emerald-500 flex-shrink-0"></span>
+                        <span class="font-bold text-slate-700">避難所</span>
+                    </div>
                 </div>
 
-                <div id="mode-instruction" class="bg-indigo-50 text-indigo-800 text-xs p-3 rounded-lg flex items-start gap-2 mb-3 border border-indigo-100 shadow-sm hidden">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-indigo-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" />
-                    </svg>
-                    <p>マップ上の任意の場所を<strong>クリック（タップ）</strong>して、情報を登録・共有しましょう。</p>
-                </div>
-                
-                <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">凡例 (Legend)</h3>
-                <div class="flex gap-2 text-xs">
-                    <div class="flex items-center gap-1.5 bg-white px-2 py-1.5 rounded shadow-sm border border-gray-100 flex-1 justify-center">
-                        <div class="w-3 h-3 rounded-full bg-red-500"></div><span class="font-medium text-gray-700">危険</span>
+                <!-- 絞り込みフィルター -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+                            <i data-lucide="filter" class="w-3.5 h-3.5"></i> 絞り込み
+                        </span>
+                        <span id="marker-count" class="text-xs font-bold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full">0件</span>
                     </div>
-                    <div class="flex items-center gap-1.5 bg-white px-2 py-1.5 rounded shadow-sm border border-gray-100 flex-1 justify-center">
-                        <div class="w-3 h-3 rounded-full bg-amber-500"></div><span class="font-medium text-gray-700">注意</span>
-                    </div>
-                    <div class="flex items-center gap-1.5 bg-white px-2 py-1.5 rounded shadow-sm border border-gray-100 flex-1 justify-center">
-                        <div class="w-3 h-3 rounded-full bg-emerald-500"></div><span class="font-medium text-gray-700">避難所</span>
+                    <div id="filter-container" class="flex flex-wrap gap-1.5">
+                        <button type="button" data-filter="all" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-white transition">すべて</button>
+                        <button type="button" data-filter="type:災害" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 transition">災害</button>
+                        <button type="button" data-filter="type:日常" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 transition">日常</button>
+                        <button type="button" data-filter="cat:danger" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-red-200 text-red-600 hover:bg-red-50 transition">危険</button>
+                        <button type="button" data-filter="cat:caution" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-amber-200 text-amber-600 hover:bg-amber-50 transition">注意</button>
+                        <button type="button" data-filter="cat:shelter" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-emerald-200 text-emerald-600 hover:bg-emerald-50 transition">避難所</button>
                     </div>
                 </div>
             </div>
 
-            <!-- Marker List -->
-            <div class="flex-1 overflow-y-auto no-scrollbar bg-white p-2">
-                <div class="px-2 pt-2 pb-1 flex justify-between items-center sticky top-0 bg-white/90 backdrop-blur-sm z-10 border-b border-gray-50 mb-2">
-                    <h3 class="text-sm font-bold text-gray-700 flex items-center gap-1.5">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
-                            <path fill-rule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd" />
-                        </svg>
-                        登録リスト
-                    </h3>
-                    <span id="list-count" class="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full font-medium">0件</span>
-                </div>
-                <div id="marker-list" class="flex flex-col gap-2 pb-4">
-                    <!-- 読み込み中スケルトン -->
-                    <div class="animate-pulse flex space-x-4 p-3 border border-gray-100 rounded-lg">
-                        <div class="rounded-full bg-gray-200 h-8 w-8"></div>
-                        <div class="flex-1 space-y-2 py-1">
-                            <div class="h-3 bg-gray-200 rounded w-3/4"></div>
-                            <div class="h-2 bg-gray-200 rounded w-1/2"></div>
-                        </div>
-                    </div>
-                </div>
+            <!-- 登録地点リスト -->
+            <div id="marker-list" class="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-2.5 bg-white">
+                <!-- JSで動的にカードを描画 -->
             </div>
         </aside>
 
-        <!-- Map Container -->
-        <div id="map" class="flex-1 w-full order-1 md:order-2 h-[55vh] md:h-full z-0 relative cursor-grab"></div>
+        <!-- 地図エリア（PC: 右側 / スマホ: 上部） -->
+        <section class="flex-1 relative order-1 md:order-2 h-[58vh] md:h-full w-full flex flex-col">
+
+            <!-- 追加モード時ガイドバナー -->
+            <div id="add-mode-banner" class="hidden absolute top-3 left-3 right-3 z-[500] pointer-events-none flex justify-center">
+                <div class="pointer-events-auto bg-rose-600 text-white px-4 py-3 rounded-2xl shadow-xl border-2 border-white/30 flex flex-col sm:flex-row items-center gap-3 max-w-2xl w-full sm:w-auto backdrop-blur-md">
+                    <div class="flex items-center gap-2 text-xs sm:text-sm font-bold">
+                        <i data-lucide="crosshair" class="w-5 h-5 flex-shrink-0 animate-pulse"></i>
+                        <span>追加モード中：地図上の任意の場所をクリック（タップ）してピンを立ててください</span>
+                    </div>
+                    <button type="button" id="btn-pin-center"
+                        class="bg-white text-rose-700 hover:bg-rose-50 active:scale-95 text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm transition whitespace-nowrap flex items-center gap-1.5 flex-shrink-0">
+                        <i data-lucide="map-pin" class="w-4 h-4"></i>
+                        <span>地図の中心にピンを立てる</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 高専に戻るボタン -->
+            <button type="button" id="btn-reset-center" title="大阪公立大高専に戻る"
+                class="absolute bottom-24 right-2.5 z-[400] bg-white hover:bg-slate-50 text-slate-700 p-2.5 rounded-xl shadow-md border border-slate-200 transition active:scale-95">
+                <i data-lucide="locate-fixed" class="w-5 h-5 text-indigo-600"></i>
+            </button>
+
+            <!-- Leaflet Map -->
+            <div id="map" class="flex-1 w-full h-full"></div>
+        </section>
     </main>
 
-    <!-- Add Marker Modal (Hidden by default) -->
-    <div id="addModal" class="fixed inset-0 bg-gray-900/60 hidden z-[1000] flex items-center justify-center p-4 backdrop-blur-sm transition-opacity">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-hidden flex flex-col transform transition-transform scale-100">
-            <div class="bg-indigo-50 px-5 py-4 border-b border-indigo-100 flex justify-between items-center">
-                <h2 class="text-lg font-bold text-indigo-900 flex items-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-indigo-600" viewBox="0 0 20 20" fill="currentColor">
-                        <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
-                    </svg>
-                    地点情報の登録
-                </h2>
-                <button type="button" id="btn-close" class="text-gray-400 hover:text-gray-600 focus:outline-none">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
-            </div>
-            
-            <div class="p-5 flex-grow overflow-y-auto no-scrollbar">
-                <div id="modal-error" class="hidden mb-4 p-3 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100 flex items-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
-                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
-                    </svg>
-                    <span>必須項目を正しく入力してください。</span>
+    <!-- ==================== 地点登録モーダル ==================== -->
+    <div id="add-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden z-[1000] flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden">
+            <!-- モーダルヘッダー -->
+            <div class="bg-indigo-600 text-white px-5 py-4 flex items-center justify-between flex-shrink-0">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="map-pin-plus" class="w-5 h-5"></i>
+                    <h2 class="text-base sm:text-lg font-bold">新しい地点を登録</h2>
                 </div>
-                
-                <form id="markerForm" class="space-y-4">
-                    <div>
-                        <label class="block text-sm font-semibold text-gray-700 mb-1">タイトル <span class="text-red-500 text-xs">*</span></label>
-                        <input type="text" id="m-title" class="w-full bg-gray-50 border border-gray-300 rounded-xl p-2.5 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition shadow-sm" placeholder="例: 大雨時に冠水する道路" required>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-sm font-semibold text-gray-700 mb-1">種類 <span class="text-red-500 text-xs">*</span></label>
-                            <select id="m-type" class="w-full bg-gray-50 border border-gray-300 rounded-xl p-2.5 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
-                                <option value="災害">災害</option>
-                                <option value="日常">日常</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-semibold text-gray-700 mb-1">危険度 <span class="text-red-500 text-xs">*</span></label>
-                            <select id="m-danger-level" class="w-full bg-gray-50 border border-gray-300 rounded-xl p-2.5 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
-                                <option value="高">高</option>
-                                <option value="中">中</option>
-                                <option value="低">低</option>
-                            </select>
-                        </div>
-                    </div>
-                    
-                    <div>
-                        <label class="block text-sm font-semibold text-gray-700 mb-2">カテゴリー <span class="text-red-500 text-xs">*</span></label>
-                        <div class="grid grid-cols-3 gap-3">
-                            <!-- Danger -->
-                            <label class="cursor-pointer relative">
-                                <input type="radio" name="category" value="danger" class="peer sr-only" required>
-                                <div class="text-center p-2 rounded-xl border-2 border-gray-200 peer-checked:border-red-500 peer-checked:bg-red-50 transition hover:bg-gray-50 shadow-sm peer-checked:shadow-md">
-                                    <div class="w-4 h-4 rounded-full bg-red-500 mx-auto mb-1 shadow-sm"></div>
-                                    <span class="text-xs font-bold text-gray-700 block">危険</span>
-                                </div>
-                            </label>
-                            <!-- Caution -->
-                            <label class="cursor-pointer relative">
-                                <input type="radio" name="category" value="caution" class="peer sr-only">
-                                <div class="text-center p-2 rounded-xl border-2 border-gray-200 peer-checked:border-amber-500 peer-checked:bg-amber-50 transition hover:bg-gray-50 shadow-sm peer-checked:shadow-md">
-                                    <div class="w-4 h-4 rounded-full bg-amber-500 mx-auto mb-1 shadow-sm"></div>
-                                    <span class="text-xs font-bold text-gray-700 block">注意</span>
-                                </div>
-                            </label>
-                            <!-- Shelter -->
-                            <label class="cursor-pointer relative">
-                                <input type="radio" name="category" value="shelter" class="peer sr-only">
-                                <div class="text-center p-2 rounded-xl border-2 border-gray-200 peer-checked:border-emerald-500 peer-checked:bg-emerald-50 transition hover:bg-gray-50 shadow-sm peer-checked:shadow-md">
-                                    <div class="w-4 h-4 rounded-full bg-emerald-500 mx-auto mb-1 shadow-sm"></div>
-                                    <span class="text-xs font-bold text-gray-700 block">避難所</span>
-                                </div>
-                            </label>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-semibold text-gray-700 mb-1">詳細な説明 <span class="text-red-500 text-xs">*</span></label>
-                        <textarea id="m-desc" rows="2" class="w-full bg-gray-50 border border-gray-300 rounded-xl p-2.5 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition shadow-sm resize-none" placeholder="現地の状況を詳しく教えてください" required></textarea>
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-semibold text-gray-700 mb-1">現地の写真 (任意)</label>
-                        <input type="file" id="m-image" accept="image/*" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 transition">
-                    </div>
-                </form>
-            </div>
-            
-            <div class="px-5 py-4 bg-gray-50 border-t border-gray-100 flex justify-end space-x-3">
-                <button type="button" id="btn-cancel" class="px-5 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition focus:outline-none focus:ring-2 focus:ring-gray-200 shadow-sm">
-                    キャンセル
-                </button>
-                <button type="button" id="btn-save" class="px-5 py-2.5 text-sm font-medium text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 transition focus:outline-none focus:ring-2 focus:ring-indigo-500 flex items-center shadow-md hover:shadow-lg">
-                    <span id="save-spinner" class="hidden mr-2 w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                    <svg id="save-icon" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                    </svg>
-                    投稿して共有
+                <button type="button" id="btn-modal-close" class="text-indigo-100 hover:text-white p-1 rounded-lg transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
+
+            <!-- モーダルフォーム本体 -->
+            <form id="hazard-form" class="p-5 overflow-y-auto custom-scrollbar space-y-4 flex-1">
+                <!-- 選択座標の表示 -->
+                <div class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs text-slate-600">
+                    <span class="font-semibold flex items-center gap-1.5">
+                        <i data-lucide="navigation" class="w-4 h-4 text-indigo-500"></i> 選択した位置
+                    </span>
+                    <span id="form-coords-display" class="font-mono font-bold text-slate-800">34.7644, 135.6269</span>
+                    <input type="hidden" id="input-lat">
+                    <input type="hidden" id="input-lng">
+                </div>
+
+                <!-- 場所のタイトル（必須） -->
+                <div>
+                    <label for="input-title" class="block text-sm font-bold text-slate-700 mb-1">
+                        場所のタイトル <span class="text-rose-500">*</span>
+                    </label>
+                    <input type="text" id="input-title" required maxlength="60"
+                        placeholder="例：大雨時に冠水しやすい交差点、ブロック塀が古い道"
+                        class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                </div>
+
+                <!-- カテゴリ選択 -->
+                <div>
+                    <span class="block text-sm font-bold text-slate-700 mb-1.5">
+                        カテゴリ <span class="text-rose-500">*</span>
+                    </span>
+                    <div class="grid grid-cols-3 gap-2.5">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="category" value="danger" class="peer sr-only" checked>
+                            <div class="text-center p-2.5 rounded-xl border-2 border-slate-200 peer-checked:border-red-500 peer-checked:bg-red-50 transition hover:bg-slate-50">
+                                <div class="w-4 h-4 rounded-full bg-red-500 mx-auto mb-1"></div>
+                                <span class="text-xs font-bold text-slate-800 block">危険</span>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="category" value="caution" class="peer sr-only">
+                            <div class="text-center p-2.5 rounded-xl border-2 border-slate-200 peer-checked:border-amber-500 peer-checked:bg-amber-50 transition hover:bg-slate-50">
+                                <div class="w-4 h-4 rounded-full bg-amber-500 mx-auto mb-1"></div>
+                                <span class="text-xs font-bold text-slate-800 block">注意</span>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="category" value="shelter" class="peer sr-only">
+                            <div class="text-center p-2.5 rounded-xl border-2 border-slate-200 peer-checked:border-emerald-500 peer-checked:bg-emerald-50 transition hover:bg-slate-50">
+                                <div class="w-4 h-4 rounded-full bg-emerald-500 mx-auto mb-1"></div>
+                                <span class="text-xs font-bold text-slate-800 block">避難所</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 区分 & 危険度 -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="input-type" class="block text-sm font-bold text-slate-700 mb-1">区分</label>
+                        <select id="input-type" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-medium focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <option value="災害">災害（防災）</option>
+                            <option value="日常">日常（防犯・交通）</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="input-danger-level" class="block text-sm font-bold text-slate-700 mb-1">危険度</label>
+                        <select id="input-danger-level" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-medium focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <option value="高">高（特に注意）</option>
+                            <option value="中" selected>中（注意）</option>
+                            <option value="低">低（参考・安全）</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 詳細メモ（任意） -->
+                <div>
+                    <label for="input-desc" class="block text-sm font-bold text-slate-700 mb-1">詳細メモ（任意）</label>
+                    <textarea id="input-desc" rows="3" maxlength="300"
+                        placeholder="現地の状況や注意点などを自由に記入してください"
+                        class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none resize-none"></textarea>
+                </div>
+
+                <!-- 写真アップロード（任意・自動圧縮プレビュー） -->
+                <div>
+                    <label for="input-photo" class="block text-sm font-bold text-slate-700 mb-1">現地の写真（任意）</label>
+                    <input type="file" id="input-photo" accept="image/*"
+                        class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 transition cursor-pointer">
+                    <div id="photo-preview-wrapper" class="hidden mt-2.5 relative inline-block">
+                        <img id="photo-preview" src="" alt="プレビュー" class="h-32 w-auto rounded-xl border border-slate-200 object-cover shadow-sm">
+                        <button type="button" id="btn-clear-photo"
+                            class="absolute -top-2 -right-2 bg-slate-800 text-white rounded-full p-1 shadow hover:bg-rose-600 transition">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- フッターボタン -->
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2.5">
+                    <button type="button" id="btn-modal-cancel"
+                        class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">
+                        キャンセル
+                    </button>
+                    <button type="submit" id="btn-submit-hazard"
+                        class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-md transition flex items-center gap-2">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                        <span>マップに登録する</span>
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 
-    <!-- Firebase SDK & Logic -->
+    <!-- ==================== トースト通知コンテナ ==================== -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-[2000] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ==================== アプリケーションロジック ==================== -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, collection, addDoc, onSnapshot, query } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, query } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // Global configuration variables provided by the environment
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'demo-hazard-map';
-        const fbConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
-            apiKey: "mock-key", projectId: "mock-project" 
-        };
-        const initAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        // Lucideアイコンの初期描画
+        lucide.createIcons();
 
-        // Initialize Firebase
-        const app = initializeApp(fbConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
-
-        // Required Firestore path format for public sharing apps (RULE 1)
-        const collectionPath = `artifacts/${appId}/public/data/hazards_demo`;
-        let user = null;
-
-        // UI Elements
-        const authDot = document.getElementById('auth-dot');
-        const authText = document.getElementById('auth-text');
-        const modal = document.getElementById('addModal');
-        const btnCancel = document.getElementById('btn-cancel');
-        const btnClose = document.getElementById('btn-close');
-        const btnSave = document.getElementById('btn-save');
-        const mTitle = document.getElementById('m-title');
-        const mType = document.getElementById('m-type');
-        const mDangerLevel = document.getElementById('m-danger-level');
-        const mDesc = document.getElementById('m-desc');
-        const mImage = document.getElementById('m-image');
-        const modalError = document.getElementById('modal-error');
-        const saveSpinner = document.getElementById('save-spinner');
-        const saveIcon = document.getElementById('save-icon');
-        const lineShareBtn = document.getElementById('line-share-btn');
-        const markerListContainer = document.getElementById('marker-list');
-        const listCount = document.getElementById('list-count');
-        const mapEl = document.getElementById('map');
-        const modeViewBtn = document.getElementById('mode-view');
-        const modeAddBtn = document.getElementById('mode-add');
-        const modeInstruction = document.getElementById('mode-instruction');
+        // ==================== 定数・状態管理 ====================
+        const OMU_CT_LAT = 34.7644;
+        const OMU_CT_LNG = 135.6269;
+        const INITIAL_ZOOM = 16;
+        const LOCAL_STORAGE_KEY = 'omu_ct_hazard_map_data_v1';
 
         let currentMode = 'view'; // 'view' | 'add'
+        let currentFilter = 'all';
+        let allHazards = [];
+        let tempMarker = null;
+        let compressedImageBase64 = null;
 
-        // Mode Switch Logic
-        function switchMode(mode) {
-            currentMode = mode;
-            if (mode === 'view') {
-                modeViewBtn.classList.replace('text-gray-500', 'text-white');
-                modeViewBtn.classList.replace('hover:bg-gray-50', 'bg-indigo-600');
-                modeViewBtn.classList.add('shadow-sm');
-                modeAddBtn.classList.replace('text-white', 'text-gray-500');
-                modeAddBtn.classList.replace('bg-indigo-600', 'hover:bg-gray-50');
-                modeAddBtn.classList.remove('shadow-sm');
-                mapEl.classList.replace('cursor-crosshair', 'cursor-grab');
-                modeInstruction.classList.add('hidden');
-            } else {
-                modeAddBtn.classList.replace('text-gray-500', 'text-white');
-                modeAddBtn.classList.replace('hover:bg-gray-50', 'bg-indigo-600');
-                modeAddBtn.classList.add('shadow-sm');
-                modeViewBtn.classList.replace('text-white', 'text-gray-500');
-                modeViewBtn.classList.replace('bg-indigo-600', 'hover:bg-gray-50');
-                modeViewBtn.classList.remove('shadow-sm');
-                mapEl.classList.replace('cursor-grab', 'cursor-crosshair');
-                modeInstruction.classList.remove('hidden');
+        // Firebase関連
+        let useFirebase = false;
+        let db = null;
+        let currentUser = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'omu-ct-hazard-map';
+        const collectionPath = `artifacts/${appId}/public/data/hazards_omu_ct`;
+
+        // 初期サンプルデータ（データが空の時に表示）
+        const SAMPLE_HAZARDS = [
+            {
+                id: 'sample-1',
+                title: '大阪公立大学工業高等専門学校（避難場所）',
+                category: 'shelter',
+                incidentType: '災害',
+                dangerLevel: '低',
+                description: '広域避難場所・一時避難所として利用可能なグラウンドおよび体育館があります。',
+                imageData: null,
+                lat: 34.7644,
+                lng: 135.6269,
+                timestamp: new Date(Date.now() - 3600 * 1000 * 5).toISOString()
+            },
+            {
+                id: 'sample-2',
+                title: '正門前の坂道（大雨時の排水注意）',
+                category: 'caution',
+                incidentType: '災害',
+                dangerLevel: '中',
+                description: 'ゲリラ豪雨の際に路面が滑りやすく、側溝から水が溢れることがあります。',
+                imageData: null,
+                lat: 34.7653,
+                lng: 135.6256,
+                timestamp: new Date(Date.now() - 3600 * 1000 * 2).toISOString()
+            },
+            {
+                id: 'sample-3',
+                title: '見通しの悪い通学路の交差点',
+                category: 'danger',
+                incidentType: '日常',
+                dangerLevel: '高',
+                description: '自転車や車の飛び出しが多く、夜間は街灯が少ないため注意が必要です。',
+                imageData: null,
+                lat: 34.7634,
+                lng: 135.6282,
+                timestamp: new Date(Date.now() - 3600 * 1000 * 1).toISOString()
             }
-        }
-        modeViewBtn.addEventListener('click', () => switchMode('view'));
-        modeAddBtn.addEventListener('click', () => switchMode('add'));
+        ];
 
-        // LINE Share button logic
-        if (lineShareBtn) {
-            lineShareBtn.addEventListener('click', () => {
-                const text = encodeURIComponent('【デモ版】みんなで作るハザードマップ（大阪公立大高専周辺）\n地図上の危険箇所や避難所をリアルタイムで共有しよう！\n');
-                const url = encodeURIComponent(window.location.href);
-                window.open(`https://line.me/R/msg/text/?${text}${url}`, '_blank');
+        // カテゴリ別スタイル定義
+        const CATEGORY_STYLES = {
+            danger: { label: '危険', color: '#ef4444', headerBg: 'bg-red-500', badge: 'bg-red-100 text-red-700' },
+            caution: { label: '注意', color: '#f59e0b', headerBg: 'bg-amber-500', badge: 'bg-amber-100 text-amber-700' },
+            shelter: { label: '避難所', color: '#10b981', headerBg: 'bg-emerald-500', badge: 'bg-emerald-100 text-emerald-700' }
+        };
+
+        // ==================== DOM要素の取得 ====================
+        const syncDot = document.getElementById('sync-dot');
+        const syncText = document.getElementById('sync-text');
+        const btnModeView = document.getElementById('btn-mode-view');
+        const btnModeAdd = document.getElementById('btn-mode-add');
+        const btnLineShare = document.getElementById('btn-line-share');
+        const addModeBanner = document.getElementById('add-mode-banner');
+        const btnPinCenter = document.getElementById('btn-pin-center');
+        const btnResetCenter = document.getElementById('btn-reset-center');
+        const mapEl = document.getElementById('map');
+        const markerListEl = document.getElementById('marker-list');
+        const markerCountEl = document.getElementById('marker-count');
+        const filterContainer = document.getElementById('filter-container');
+
+        // モーダル・フォーム要素
+        const addModal = document.getElementById('add-modal');
+        const hazardForm = document.getElementById('hazard-form');
+        const btnModalClose = document.getElementById('btn-modal-close');
+        const btnModalCancel = document.getElementById('btn-modal-cancel');
+        const btnSubmitHazard = document.getElementById('btn-submit-hazard');
+        const formCoordsDisplay = document.getElementById('form-coords-display');
+        const inputLat = document.getElementById('input-lat');
+        const inputLng = document.getElementById('input-lng');
+        const inputTitle = document.getElementById('input-title');
+        const inputType = document.getElementById('input-type');
+        const inputDangerLevel = document.getElementById('input-danger-level');
+        const inputDesc = document.getElementById('input-desc');
+        const inputPhoto = document.getElementById('input-photo');
+        const photoPreviewWrapper = document.getElementById('photo-preview-wrapper');
+        const photoPreview = document.getElementById('photo-preview');
+        const btnClearPhoto = document.getElementById('btn-clear-photo');
+        const toastContainer = document.getElementById('toast-container');
+
+        // ==================== トースト通知 ====================
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            const bgClass = type === 'error' ? 'bg-rose-600' : (type === 'info' ? 'bg-slate-800' : 'bg-emerald-600');
+            toast.className = `pointer-events-auto ${bgClass} text-white text-xs sm:text-sm font-bold px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 transform transition-all duration-300 translate-y-2 opacity-0`;
+            toast.textContent = message;
+            toastContainer.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
             });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
         }
 
-        // Map setup (Centered on Osaka Metropolitan University College of Technology)
-        const INITIAL_LAT = 34.7644;
-        const INITIAL_LNG = 135.6269;
-        const INITIAL_ZOOM = 16;
-        
-        let pendingLatLng = null;
-        let markersLayer = L.layerGroup();
-        // マーカーインスタンスを保持してリストからポップアップを開けるようにする
-        const mapMarkers = {}; 
-
-        // Initialize Leaflet map
+        // ==================== Leaflet 地図の初期化 ====================
         const map = L.map('map', {
-            zoomControl: false // Move to bottom right
-        }).setView([INITIAL_LAT, INITIAL_LNG], INITIAL_ZOOM);
+            zoomControl: false
+        }).setView([OMU_CT_LAT, OMU_CT_LNG], INITIAL_ZOOM);
 
         L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
             maxZoom: 19
         }).addTo(map);
 
-        markersLayer.addTo(map);
+        const markersLayer = L.layerGroup().addTo(map);
+        const markerInstances = {};
 
-        // Marker Colors & Labels Mapping
-        const markerStyles = {
-            danger: { color: '#ef4444', label: '危険', headerBg: 'bg-red-500', badgeClass: 'bg-red-100 text-red-800' },
-            caution: { color: '#f59e0b', label: '注意', headerBg: 'bg-amber-500', badgeClass: 'bg-amber-100 text-amber-800' },
-            shelter: { color: '#10b981', label: '避難所', headerBg: 'bg-emerald-500', badgeClass: 'bg-emerald-100 text-emerald-800' }
-        };
-
-        // Create Custom DivIcon
-        function createCustomIcon(category) {
-            const color = markerStyles[category]?.color || '#6b7280';
-            return L.divIcon({
-                className: 'custom-marker-icon',
-                iconAnchor: [0, 16],
-                popupAnchor: [0, -28],
-                html: `<div class="marker-pin" style="background-color: ${color};"></div>`
-            });
-        }
-
-        // Map click event -> open modal (Only in Add Mode)
-        map.on('click', (e) => {
-            if (!user || currentMode !== 'add') return;
-            pendingLatLng = e.latlng;
-            openModal();
-        });
-
-        // リサイズ時のマップの再描画（レイアウト崩れ防止）
+        // ウィンドウリサイズ時に地図を再計算
         window.addEventListener('resize', () => {
             map.invalidateSize();
         });
 
-        function openModal() {
-            modal.classList.remove('hidden');
-            mTitle.value = '';
-            mDesc.value = '';
-            mImage.value = '';
-            const radios = document.getElementsByName('category');
-            radios.forEach(r => r.checked = false);
-            modalError.classList.add('hidden');
-            setTimeout(() => mTitle.focus(), 100);
+        // 初期表示時のサイズ補正
+        setTimeout(() => map.invalidateSize(), 300);
+
+        // ==================== モード切替ロジック ====================
+        function setMode(mode) {
+            currentMode = mode;
+            if (mode === 'add') {
+                btnModeAdd.className = 'flex-1 md:flex-none flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-rose-600 text-white shadow-md';
+                btnModeView.className = 'flex-1 md:flex-none flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-300 hover:text-white hover:bg-slate-700/60';
+                mapEl.classList.add('add-mode-cursor');
+                addModeBanner.classList.remove('hidden');
+                showToast('追加モードに切り替えました。地図をクリックしてください。', 'info');
+            } else {
+                btnModeView.className = 'flex-1 md:flex-none flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-indigo-600 text-white shadow-md';
+                btnModeAdd.className = 'flex-1 md:flex-none flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-300 hover:text-white hover:bg-slate-700/60';
+                mapEl.classList.remove('add-mode-cursor');
+                addModeBanner.classList.add('hidden');
+                removeTempMarker();
+            }
         }
 
-        function closeModal() {
-            modal.classList.add('hidden');
-            pendingLatLng = null;
+        btnModeView.addEventListener('click', () => setMode('view'));
+        btnModeAdd.addEventListener('click', () => setMode('add'));
+
+        // ==================== 仮マーカー＆モーダル操作 ====================
+        function removeTempMarker() {
+            if (tempMarker) {
+                map.removeLayer(tempMarker);
+                tempMarker = null;
+            }
         }
 
-        btnCancel.addEventListener('click', closeModal);
-        btnClose.addEventListener('click', closeModal);
-        modal.addEventListener('click', (e) => {
-            if (e.target === modal) closeModal(); // Click outside to close
+        function openAddModalAt(lat, lng) {
+            removeTempMarker();
+            const tempIcon = L.divIcon({
+                className: 'custom-marker-icon',
+                iconAnchor: [0, 0],
+                html: `<div class="temp-marker-pin"></div>`
+            });
+            tempMarker = L.marker([lat, lng], { icon: tempIcon }).addTo(map);
+
+            inputLat.value = lat;
+            inputLng.value = lng;
+            formCoordsDisplay.textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+
+            // フォーム初期化
+            hazardForm.reset();
+            compressedImageBase64 = null;
+            photoPreviewWrapper.classList.add('hidden');
+            photoPreview.src = '';
+
+            addModal.classList.remove('hidden');
+            setTimeout(() => inputTitle.focus(), 100);
+        }
+
+        function closeAddModal() {
+            addModal.classList.add('hidden');
+            removeTempMarker();
+        }
+
+        // 地図クリックイベント（追加モード時のみ反応）
+        map.on('click', (e) => {
+            if (currentMode !== 'add') return;
+            openAddModalAt(e.latlng.lat, e.latlng.lng);
         });
 
-        // 画像の圧縮処理 (Base64化してFirestoreに保存可能にする)
-        async function compressImage(file) {
-            if (!file) return null;
-            return new Promise((resolve) => {
+        // 「地図の中心にピンを立てる」ボタン
+        btnPinCenter.addEventListener('click', () => {
+            const center = map.getCenter();
+            openAddModalAt(center.lat, center.lng);
+        });
+
+        // 高専の中心に戻るボタン
+        btnResetCenter.addEventListener('click', () => {
+            map.flyTo([OMU_CT_LAT, OMU_CT_LNG], INITIAL_ZOOM, { duration: 1.0 });
+        });
+
+        // モーダル閉じる系イベント
+        btnModalClose.addEventListener('click', closeAddModal);
+        btnModalCancel.addEventListener('click', closeAddModal);
+        addModal.addEventListener('click', (e) => {
+            if (e.target === addModal) closeAddModal();
+        });
+
+        // ==================== LINE共有ボタン ====================
+        btnLineShare.addEventListener('click', () => {
+            const text = encodeURIComponent('【大阪公立大高専 みんなのハザードマップ】\n地域の危険箇所や避難所をリアルタイムで共有しよう！\n');
+            const url = encodeURIComponent(window.location.href);
+            window.open(`https://line.me/R/msg/text/?${text}${url}`, '_blank');
+        });
+
+        // ==================== 画像の自動圧縮（最大幅600px, JPEG 0.6） ====================
+        function compressImageFile(file) {
+            return new Promise((resolve, reject) => {
                 const reader = new FileReader();
-                reader.onload = (e) => {
+                reader.onload = (event) => {
                     const img = new Image();
                     img.onload = () => {
                         const canvas = document.createElement('canvas');
-                        const MAX_WIDTH = 400; // Firebase保存容量を抑えるためのリサイズ
-                        let scale = MAX_WIDTH / img.width;
-                        if (scale > 1) scale = 1;
-                        canvas.width = img.width * scale;
-                        canvas.height = img.height * scale;
+                        const MAX_WIDTH = 600;
+                        let width = img.width;
+                        let height = img.height;
+                        if (width > MAX_WIDTH) {
+                            height = Math.round((height * MAX_WIDTH) / width);
+                            width = MAX_WIDTH;
+                        }
+                        canvas.width = width;
+                        canvas.height = height;
                         const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        ctx.drawImage(img, 0, 0, width, height);
                         resolve(canvas.toDataURL('image/jpeg', 0.6));
                     };
-                    img.src = e.target.result;
+                    img.onerror = () => reject(new Error('画像の読み込みに失敗しました'));
+                    img.src = event.target.result;
                 };
+                reader.onerror = () => reject(new Error('ファイルの読み込みに失敗しました'));
                 reader.readAsDataURL(file);
             });
         }
 
-        // Save logic
-        btnSave.addEventListener('click', async () => {
-            if (!pendingLatLng || !user) return;
-
-            const title = mTitle.value.trim();
-            const desc = mDesc.value.trim();
-            const typeVal = mType.value;
-            const dangerLevelVal = mDangerLevel.value;
-            const categoryChecked = document.querySelector('input[name="category"]:checked');
-            const file = mImage.files[0];
-
-            if (!title || !desc || !categoryChecked) {
-                modalError.classList.remove('hidden');
+        inputPhoto.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) {
+                compressedImageBase64 = null;
+                photoPreviewWrapper.classList.add('hidden');
                 return;
             }
-
-            const category = categoryChecked.value;
-            
-            modalError.classList.add('hidden');
-            btnSave.disabled = true;
-            btnCancel.disabled = true;
-            saveSpinner.classList.remove('hidden');
-            saveIcon.classList.add('hidden');
-
             try {
-                // 画像を圧縮 (Base64)
-                let base64Image = null;
-                if (file) {
-                    base64Image = await compressImage(file);
-                }
-
-                // Add to Firestore (RULE 3: Authenticated user checked above)
-                const hazardsRef = collection(db, collectionPath);
-                await addDoc(hazardsRef, {
-                    title: title,
-                    description: desc,
-                    incidentType: typeVal,
-                    dangerLevel: dangerLevelVal,
-                    category: category,
-                    imageData: base64Image,
-                    lat: pendingLatLng.lat,
-                    lng: pendingLatLng.lng,
-                    timestamp: new Date().toISOString(),
-                    userId: user.uid
-                });
-                closeModal();
-                switchMode('view'); // 登録後は自動的に閲覧モードに戻す
-            } catch (error) {
-                console.error("Error adding document: ", error);
-                modalError.querySelector('span').textContent = "保存に失敗しました。再試行してください。";
-                modalError.classList.remove('hidden');
-            } finally {
-                btnSave.disabled = false;
-                btnCancel.disabled = false;
-                saveSpinner.classList.add('hidden');
-                saveIcon.classList.remove('hidden');
+                compressedImageBase64 = await compressImageFile(file);
+                photoPreview.src = compressedImageBase64;
+                photoPreviewWrapper.classList.remove('hidden');
+            } catch (err) {
+                console.error(err);
+                showToast('画像の処理に失敗しました。別の画像をお試しください。', 'error');
+                inputPhoto.value = '';
+                compressedImageBase64 = null;
+                photoPreviewWrapper.classList.add('hidden');
             }
         });
 
-        // Generate popup HTML
-        function generatePopupContent(data) {
-            const style = markerStyles[data.category] || markerStyles.caution;
-            const safeTitle = (data.title || "").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-            const safeDesc = (data.description || "").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, '<br>');
-            const dateStr = new Date(data.timestamp).toLocaleString('ja-JP', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-            
-            return `
-                <div class="w-full overflow-hidden flex flex-col">
-                    ${data.imageData ? `<img src="${data.imageData}" class="w-full h-32 object-cover border-b border-gray-100" />` : ''}
-                    <div class="${style.headerBg} px-4 py-2 flex justify-between items-center text-white">
-                        <span class="text-xs font-bold tracking-wider">${style.label}</span>
-                        <span class="text-[10px] opacity-80">${dateStr}</span>
-                    </div>
-                    <div class="p-4 bg-white">
-                        <div class="flex gap-2 mb-2 text-[10px] font-bold">
-                            <span class="bg-gray-100 text-gray-600 px-2 py-0.5 rounded">${data.incidentType || '災害'}</span>
-                            <span class="bg-gray-100 text-gray-600 px-2 py-0.5 rounded">危険度: ${data.dangerLevel || '未設定'}</span>
-                        </div>
-                        <h3 class="font-bold text-gray-900 text-base leading-tight mb-2">${safeTitle}</h3>
-                        <p class="text-gray-600 text-sm mt-1 max-h-24 overflow-y-auto break-words leading-relaxed">${safeDesc}</p>
-                    </div>
-                </div>
-            `;
-        }
+        btnClearPhoto.addEventListener('click', () => {
+            inputPhoto.value = '';
+            compressedImageBase64 = null;
+            photoPreviewWrapper.classList.add('hidden');
+            photoPreview.src = '';
+        });
 
-        // リストアイテムの生成
-        function createListItem(data, docId) {
-            const style = markerStyles[data.category] || markerStyles.caution;
-            const safeTitle = (data.title || "").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-            
-            // 時間表記（例: 今日 14:30、昨日 09:15）
-            const date = new Date(data.timestamp);
-            const timeStr = date.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
-            const dateStr = date.toLocaleDateString('ja-JP', { month: 'short', day: 'numeric' });
-
-            const div = document.createElement('div');
-            div.className = "group flex items-start gap-3 p-3 bg-white border border-gray-100 rounded-xl hover:border-indigo-300 hover:shadow-md transition-all cursor-pointer";
-            div.innerHTML = `
-                <div class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 shadow-sm text-white text-xs font-bold" style="background-color: ${style.color};">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                        <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
-                    </svg>
-                </div>
-                <div class="flex-1 min-w-0">
-                    <div class="flex justify-between items-start mb-0.5">
-                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${style.badgeClass}">${style.label}</span>
-                        <span class="text-[10px] text-gray-400 group-hover:text-indigo-500 transition-colors">${dateStr} ${timeStr}</span>
-                    </div>
-                    <p class="text-sm font-bold text-gray-800 truncate">${safeTitle}</p>
-                </div>
-            `;
-            
-            // クリック時にマップ移動＆ポップアップ表示
-            div.addEventListener('click', () => {
-                map.flyTo([data.lat, data.lng], 18, { animate: true, duration: 1.5 });
-                setTimeout(() => {
-                    if (mapMarkers[docId]) {
-                        mapMarkers[docId].openPopup();
-                    }
-                }, 1500); // フライト終了後くらいに開く
-            });
-
-            return div;
-        }
-
-        // Initialize Application / Authentication
-        async function initApp() {
+        // ==================== ローカルストレージ保存ヘルパー（フォールバック用） ====================
+        function loadFromLocal() {
             try {
-                // RULE 3: Auth before queries
-                if (initAuthToken) {
-                    await signInWithCustomToken(auth, initAuthToken);
-                } else {
-                    await signInAnonymously(auth);
+                const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
                 }
-                
-                user = auth.currentUser;
-                
-                authDot.classList.replace('bg-gray-400', 'bg-emerald-400');
-                authText.textContent = '同期中';
+            } catch (e) {
+                console.warn('localStorage load failed:', e);
+            }
+            return [...SAMPLE_HAZARDS];
+        }
 
-                startSync();
-                
-                // 初回描画のためサイズを再計算
-                setTimeout(() => { map.invalidateSize(); }, 500);
-
-            } catch (error) {
-                console.error("Authentication failed:", error);
-                authDot.classList.replace('bg-gray-400', 'bg-red-500');
-                authDot.classList.remove('animate-pulse');
-                authText.textContent = 'オフライン';
-                markerListContainer.innerHTML = '<div class="text-center p-4 text-sm text-red-500">認証エラーが発生しました。</div>';
+        function saveToLocal(dataList) {
+            try {
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(dataList));
+            } catch (e) {
+                console.warn('localStorage save failed (quota exceeded or blocked):', e);
             }
         }
 
-        // Real-time synchronization
-        function startSync() {
-            if (!user) return;
-            
-            // RULE 2: No complex queries, fetch all from collection
-            const q = query(collection(db, collectionPath));
-            
-            onSnapshot(q, (snapshot) => {
-                markersLayer.clearLayers(); 
-                for (let key in mapMarkers) delete mapMarkers[key]; // リセット
-                
-                const hazards = [];
-                snapshot.forEach((doc) => {
-                    const data = doc.data();
-                    if (data.lat && data.lng) {
-                        hazards.push({ id: doc.id, ...data });
-                    }
-                });
+        // ==================== 登録フォーム送信処理 ====================
+        hazardForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
 
-                // 新しい順（降順）にソート (RULE 2対応)
-                hazards.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-                
-                listCount.textContent = `${hazards.length}件`;
-                markerListContainer.innerHTML = '';
+            const title = inputTitle.value.trim();
+            if (!title) {
+                showToast('場所のタイトルを入力してください。', 'error');
+                return;
+            }
 
-                if (hazards.length === 0) {
-                    markerListContainer.innerHTML = '<div class="text-center p-6 text-sm text-gray-400">まだ登録された情報はありません。</div>';
-                    return;
+            const categoryEl = hazardForm.querySelector('input[name="category"]:checked');
+            const newRecord = {
+                title: title,
+                category: categoryEl ? categoryEl.value : 'caution',
+                incidentType: inputType.value,
+                dangerLevel: inputDangerLevel.value,
+                description: inputDesc.value.trim(),
+                imageData: compressedImageBase64,
+                lat: parseFloat(inputLat.value),
+                lng: parseFloat(inputLng.value),
+                timestamp: new Date().toISOString()
+            };
+
+            btnSubmitHazard.disabled = true;
+            btnSubmitHazard.classList.add('opacity-60');
+
+            try {
+                if (useFirebase && db && currentUser) {
+                    await addDoc(collection(db, collectionPath), {
+                        ...newRecord,
+                        userId: currentUser.uid
+                    });
+                } else {
+                    const localRecord = { id: 'local-' + Date.now(), ...newRecord };
+                    allHazards.unshift(localRecord);
+                    saveToLocal(allHazards);
+                    renderAll();
                 }
 
-                hazards.forEach(data => {
-                    // マーカーをマップに追加
-                    const marker = L.marker([data.lat, data.lng], {
-                        icon: createCustomIcon(data.category)
-                    });
-                    
-                    marker.bindPopup(generatePopupContent(data), {
-                        className: 'custom-popup',
-                        minWidth: 260
-                    });
-                    
-                    markersLayer.addLayer(marker);
-                    mapMarkers[data.id] = marker; // リストからの参照用に保存
+                closeAddModal();
+                setMode('view');
+                showToast('新しい地点をマップに登録しました！', 'success');
+            } catch (err) {
+                console.error('Save error:', err);
+                showToast('登録に失敗しました。通信環境をご確認ください。', 'error');
+            } finally {
+                btnSubmitHazard.disabled = false;
+                btnSubmitHazard.classList.remove('opacity-60');
+            }
+        });
 
-                    // リストにアイテムを追加
-                    markerListContainer.appendChild(createListItem(data, data.id));
-                });
-            }, (error) => {
-                console.error("Realtime sync error: ", error); 
-                authDot.classList.replace('bg-emerald-400', 'bg-red-500');
-                authText.textContent = '同期エラー';
+        // ==================== 削除処理 ====================
+        async function deleteHazard(id) {
+            try {
+                if (useFirebase && db && currentUser && !id.startsWith('sample-')) {
+                    await deleteDoc(doc(db, collectionPath, id));
+                } else {
+                    allHazards = allHazards.filter(item => item.id !== id);
+                    saveToLocal(allHazards);
+                    renderAll();
+                }
+                showToast('地点情報を削除しました。', 'info');
+            } catch (err) {
+                console.error('Delete error:', err);
+                showToast('削除に失敗しました。', 'error');
+            }
+        }
+
+        // ==================== 絞り込みフィルター ====================
+        filterContainer.addEventListener('click', (e) => {
+            const btn = e.target.closest('.filter-btn');
+            if (!btn) return;
+            currentFilter = btn.dataset.filter;
+
+            // ボタンのアクティブスタイル更新
+            filterContainer.querySelectorAll('.filter-btn').forEach(b => {
+                b.classList.remove('bg-slate-800', 'text-white');
+                if (b.dataset.filter === 'all') {
+                    b.classList.add('bg-white', 'border', 'border-slate-200', 'text-slate-600');
+                }
+            });
+            btn.classList.remove('bg-white', 'text-slate-600');
+            btn.classList.add('bg-slate-800', 'text-white');
+
+            renderAll();
+        });
+
+        // ==================== 描画ロジック（地図マーカー＆一覧） ====================
+        function escapeHtml(str) {
+            return (str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function createCustomMarkerIcon(category) {
+            const style = CATEGORY_STYLES[category] || CATEGORY_STYLES.caution;
+            return L.divIcon({
+                className: 'custom-marker-icon',
+                iconAnchor: [0, 0],
+                popupAnchor: [0, -34],
+                html: `<div class="marker-pin" style="background-color: ${style.color};"></div>`
             });
         }
 
-        // Boot up
-        initApp();
+        function buildPopupElement(item) {
+            const style = CATEGORY_STYLES[item.category] || CATEGORY_STYLES.caution;
+            const dateStr = new Date(item.timestamp).toLocaleString('ja-JP', {
+                month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+            });
+
+            const container = document.createElement('div');
+            container.className = 'w-full flex flex-col bg-white';
+            container.innerHTML = `
+                ${item.imageData ? `<img src="${item.imageData}" alt="現地写真" class="w-full h-36 object-cover border-b border-slate-100">` : ''}
+                <div class="${style.headerBg} px-4 py-2 text-white flex items-center justify-between">
+                    <span class="text-xs font-bold">${style.label}</span>
+                    <span class="text-[11px] opacity-90 pr-5">${dateStr}</span>
+                </div>
+                <div class="p-3.5 space-y-2">
+                    <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
+                        <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">${escapeHtml(item.incidentType || '災害')}</span>
+                        <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">危険度：${escapeHtml(item.dangerLevel || '中')}</span>
+                    </div>
+                    <h3 class="font-bold text-slate-900 text-sm leading-snug">${escapeHtml(item.title)}</h3>
+                    ${item.description ? `<p class="text-xs text-slate-600 leading-relaxed whitespace-pre-wrap max-h-28 overflow-y-auto">${escapeHtml(item.description)}</p>` : ''}
+                    <div class="pt-2 border-t border-slate-100 flex justify-end">
+                        <button type="button" class="btn-delete-popup text-xs font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2.5 py-1 rounded-lg transition flex items-center gap-1">
+                            削除する
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            // 削除ボタンにaddEventListenerを直接バインド（インラインonclick不使用）
+            const deleteBtn = container.querySelector('.btn-delete-popup');
+            deleteBtn.addEventListener('click', () => {
+                deleteHazard(item.id);
+            });
+
+            return container;
+        }
+
+        function renderAll() {
+            // 絞り込み適用
+            const filtered = allHazards.filter(item => {
+                if (currentFilter === 'all') return true;
+                if (currentFilter.startsWith('type:')) {
+                    return item.incidentType === currentFilter.split(':')[1];
+                }
+                if (currentFilter.startsWith('cat:')) {
+                    return item.category === currentFilter.split(':')[1];
+                }
+                return true;
+            });
+
+            // 新しい順にソート
+            filtered.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+            markerCountEl.textContent = `${filtered.length}件`;
+            markersLayer.clearLayers();
+            Object.keys(markerInstances).forEach(k => delete markerInstances[k]);
+            markerListEl.innerHTML = '';
+
+            if (filtered.length === 0) {
+                markerListEl.innerHTML = `
+                    <div class="text-center py-10 px-4 text-slate-400">
+                        <p class="text-sm font-semibold">該当する地点がありません</p>
+                        <p class="text-xs mt-1">「追加モード」から新しい情報を登録できます</p>
+                    </div>
+                `;
+                return;
+            }
+
+            filtered.forEach(item => {
+                const style = CATEGORY_STYLES[item.category] || CATEGORY_STYLES.caution;
+
+                // 1. 地図にマーカーを追加
+                const marker = L.marker([item.lat, item.lng], {
+                    icon: createCustomMarkerIcon(item.category)
+                });
+                marker.bindPopup(() => buildPopupElement(item), { minWidth: 280 });
+                markersLayer.addLayer(marker);
+                markerInstances[item.id] = marker;
+
+                // 2. サイドバーにカードを追加
+                const card = document.createElement('div');
+                card.className = 'group p-3 bg-white border border-slate-200 rounded-xl hover:border-indigo-400 hover:shadow-md transition-all cursor-pointer flex items-start gap-3';
+                card.innerHTML = `
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-white flex-shrink-0 shadow-sm mt-0.5" style="background-color: ${style.color};">
+                        <span class="text-xs font-bold">${style.label.charAt(0)}</span>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-1.5 mb-1 flex-wrap">
+                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${style.badge}">${style.label}</span>
+                            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${escapeHtml(item.incidentType || '災害')}</span>
+                            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">危険度:${escapeHtml(item.dangerLevel || '中')}</span>
+                        </div>
+                        <p class="text-sm font-bold text-slate-800 truncate group-hover:text-indigo-700 transition">${escapeHtml(item.title)}</p>
+                        ${item.description ? `<p class="text-xs text-slate-500 truncate mt-0.5">${escapeHtml(item.description)}</p>` : ''}
+                    </div>
+                    ${item.imageData ? `<img src="${item.imageData}" alt="" class="w-12 h-12 rounded-lg object-cover border border-slate-200 flex-shrink-0">` : ''}
+                `;
+
+                card.addEventListener('click', () => {
+                    map.flyTo([item.lat, item.lng], 18, { duration: 1.0 });
+                    setTimeout(() => {
+                        if (markerInstances[item.id]) {
+                            markerInstances[item.id].openPopup();
+                        }
+                    }, 1050);
+                });
+
+                markerListEl.appendChild(card);
+            });
+        }
+
+        // ==================== Firebase初期化 ＆ 自動フォールバック ====================
+        async function initStorage() {
+            const hasValidConfig = typeof __firebase_config !== 'undefined' && __firebase_config;
+
+            if (hasValidConfig) {
+                try {
+                    const fbConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(fbConfig);
+                    const auth = getAuth(app);
+                    db = getFirestore(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+
+                    currentUser = auth.currentUser;
+                    if (currentUser) {
+                        useFirebase = true;
+                        syncDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                        syncText.textContent = 'リアルタイム共有中';
+
+                        const q = query(collection(db, collectionPath));
+                        onSnapshot(q, (snapshot) => {
+                            const items = [];
+                            snapshot.forEach((docSnap) => {
+                                const d = docSnap.data();
+                                if (typeof d.lat === 'number' && typeof d.lng === 'number') {
+                                    items.push({ id: docSnap.id, ...d });
+                                }
+                            });
+                            allHazards = items.length > 0 ? items : [...SAMPLE_HAZARDS];
+                            renderAll();
+                        }, (err) => {
+                            console.error('Firestore snapshot error:', err);
+                            fallbackToLocal();
+                        });
+                        return;
+                    }
+                } catch (err) {
+                    console.warn('Firebase init failed, switching to local demo mode:', err);
+                }
+            }
+
+            fallbackToLocal();
+        }
+
+        function fallbackToLocal() {
+            useFirebase = false;
+            syncDot.className = 'w-2 h-2 rounded-full bg-sky-400';
+            syncText.textContent = 'デモモード（ローカル保存）';
+            allHazards = loadFromLocal();
+            renderAll();
+        }
+
+        // アプリ起動
+        initStorage();
     </script>
 </body>
 </html>
