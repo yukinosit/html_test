@@ -3,10 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>アブナビ</title>
 
-<link rel="stylesheet"
-href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<title>みんなで作る安全マップ</title>
+
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+>
 
 <style>
 * {
@@ -71,11 +74,9 @@ button {
   font-size: 14px;
 }
 
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  outline: 3px solid #4c9aff;
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .primary {
@@ -141,17 +142,9 @@ label {
   margin-right: 4px;
 }
 
-.red {
-  background: #dc3545;
-}
-
-.yellow {
-  background: #e6a100;
-}
-
-.green {
-  background: #198754;
-}
+.red { background: #dc3545; }
+.yellow { background: #e6a100; }
+.green { background: #198754; }
 
 .post {
   background: #f8faff;
@@ -188,17 +181,9 @@ label {
   font-size: 12px;
 }
 
-.badge-danger {
-  background: #dc3545;
-}
-
-.badge-caution {
-  background: #a36a00;
-}
-
-.badge-shelter {
-  background: #198754;
-}
+.badge-danger { background: #dc3545; }
+.badge-caution { background: #a36a00; }
+.badge-shelter { background: #198754; }
 
 dialog {
   border: none;
@@ -218,10 +203,6 @@ dialog::backdrop {
   overflow-y: auto;
 }
 
-.dialog-content h2 {
-  margin-top: 0;
-}
-
 .actions {
   display: flex;
   gap: 10px;
@@ -231,6 +212,25 @@ dialog::backdrop {
 .error {
   color: #b42332;
   font-size: 13px;
+}
+
+.image-info {
+  background: #edf7ff;
+  border: 1px solid #b9d8f4;
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.image-info img {
+  display: block;
+  max-width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  margin: 10px auto;
+  border-radius: 6px;
 }
 
 .popup-image {
@@ -269,7 +269,7 @@ dialog::backdrop {
 <body>
 
 <header>
-  <h1>🗺️ アブナビ</h1>
+  <h1>🗺️ みんなで作る安全マップ</h1>
   <p>大阪公立大学工業高等専門学校 周辺</p>
 </header>
 
@@ -279,7 +279,7 @@ dialog::backdrop {
 
     <div class="warning">
       ⚠️ この地図は利用者が投稿する参考情報です。
-      災害時は必ず自治体などの公式情報を確認してください。
+      災害時は自治体などの公式情報を確認してください。
     </div>
 
     <div class="mode-buttons">
@@ -314,30 +314,21 @@ dialog::backdrop {
       type="search"
       id="searchInput"
       placeholder="キーワードで検索"
-      oninput="renderPosts()">
+      oninput="renderPosts()"
+    >
 
     <label for="filterCategory">カテゴリー</label>
-
-    <select
-      id="filterCategory"
-      onchange="renderPosts()">
-
+    <select id="filterCategory" onchange="renderPosts()">
       <option value="all">すべて</option>
       <option value="danger">危険</option>
       <option value="caution">注意</option>
       <option value="shelter">避難所</option>
-
     </select>
 
     <label for="filterDate">情報の新しさ</label>
-
-    <select
-      id="filterDate"
-      onchange="renderPosts()">
-
+    <select id="filterDate" onchange="renderPosts()">
       <option value="all">すべての投稿</option>
       <option value="recent">30日以内</option>
-
     </select>
 
     <h3>
@@ -353,8 +344,6 @@ dialog::backdrop {
 
 </div>
 
-<!-- 投稿フォーム -->
-
 <dialog id="postDialog">
 
   <div class="dialog-content">
@@ -364,64 +353,63 @@ dialog::backdrop {
     <form id="postForm">
 
       <label for="title">タイトル</label>
-
       <input
         id="title"
         maxlength="80"
         required
-        placeholder="例：雨の日に冠水する道路">
+        placeholder="例：雨の日に冠水する道路"
+      >
 
       <label for="category">カテゴリー</label>
-
       <select id="category">
-
         <option value="danger">危険</option>
         <option value="caution">注意</option>
         <option value="shelter">避難所</option>
-
       </select>
 
       <label for="level">危険度</label>
-
       <select id="level">
-
         <option value="high">高</option>
         <option value="medium">中</option>
         <option value="low">低</option>
         <option value="none">該当なし</option>
-
       </select>
 
       <label for="kind">種類</label>
-
       <select id="kind">
-
         <option value="disaster">災害</option>
         <option value="daily">日常</option>
-
       </select>
 
       <label for="description">詳しい説明</label>
-
       <textarea
         id="description"
         rows="4"
         maxlength="1000"
         required
-        placeholder="どのような危険があるか入力してください">
-      </textarea>
+        placeholder="どのような危険があるか入力してください"
+      ></textarea>
 
-      <label for="photo">写真（任意・5MB以内）</label>
+      <label for="photo">
+        写真（任意・20MBまで・自動圧縮）
+      </label>
 
       <input
         type="file"
         id="photo"
-        accept="image/jpeg,image/png,image/webp">
+        accept="image/jpeg,image/png,image/webp"
+      >
 
-      <p class="error" id="formError"></p>
+      <div
+        id="imageInfo"
+        class="image-info"
+        style="display:none"
+        aria-live="polite">
+      </div>
+
+      <p class="error" id="formError" role="alert"></p>
 
       <div class="actions">
-
         <button
           type="button"
           class="secondary"
@@ -431,10 +419,10 @@ dialog::backdrop {
 
         <button
           type="submit"
+          id="saveButton"
           class="primary">
           保存
         </button>
-
       </div>
 
     </form>
@@ -448,11 +436,23 @@ dialog::backdrop {
 <script>
 
 // ========================================
-// 基本設定
+// 設定
 // ========================================
 
 const STORAGE_KEY = "schoolSafetyMapPosts";
 const OWNER_KEY = "schoolSafetyMapOwner";
+
+// 画像の最大アップロードサイズ：20MB
+const MAX_UPLOAD_SIZE = 20 * 1024 * 1024;
+
+// 圧縮後の目標サイズ：500KB
+const TARGET_IMAGE_SIZE = 500 * 1024;
+
+// 画像の最大幅・高さ
+const MAX_IMAGE_WIDTH = 1200;
+
+// 初期画質
+const INITIAL_IMAGE_QUALITY = 0.8;
 
 let ownerId = sessionStorage.getItem(OWNER_KEY);
 
@@ -466,6 +466,14 @@ let posts = loadPosts();
 let currentMode = "view";
 let selectedLocation = null;
 let editingId = null;
+
+// 圧縮済みの画像
+let compressedImage = null;
+
+// 圧縮処理の状態
+let compressionPending = false;
+let compressionError = false;
+let compressionVersion = 0;
 
 const markers = [];
 
@@ -489,7 +497,7 @@ L.tileLayer(
 const markerLayer = L.layerGroup().addTo(map);
 
 // ========================================
-// カテゴリー設定
+// カテゴリー
 // ========================================
 
 const categoryNames = {
@@ -512,54 +520,381 @@ const levelNames = {
 };
 
 // ========================================
-// データ保存・読み込み
+// データ保存
 // ========================================
 
 function loadPosts() {
-
   try {
-
     const saved = localStorage.getItem(STORAGE_KEY);
-
     const data = saved ? JSON.parse(saved) : [];
-
     return Array.isArray(data) ? data : [];
-
   } catch (error) {
-
-    console.error("読み込みエラー", error);
-
+    console.error(error);
     return [];
-
   }
-
 }
 
 function savePosts() {
-
   try {
-
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify(posts)
     );
-
     return true;
-
   } catch (error) {
-
-    console.error("保存エラー", error);
-
-    alert("データを保存できませんでした。");
-
+    alert("保存容量が不足している可能性があります。");
     return false;
+  }
+}
 
+// ========================================
+// 画像サイズを表示用に変換
+// ========================================
+
+function formatFileSize(bytes) {
+
+  if (bytes < 1024) {
+    return bytes + " B";
+  }
+
+  if (bytes < 1024 * 1024) {
+    return (bytes / 1024).toFixed(1) + " KB";
+  }
+
+  return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+}
+
+// ========================================
+// 画像をJPEGのBlobに変換
+// ========================================
+
+function canvasToBlob(canvas, quality) {
+
+  return new Promise((resolve, reject) => {
+
+    canvas.toBlob(
+      blob => {
+        if (blob) {
+          resolve(blob);
+        } else {
+          reject(new Error("画像の変換に失敗しました。"));
+        }
+      },
+      "image/jpeg",
+      quality
+    );
+
+  });
+
+}
+
+// ========================================
+// BlobをData URLに変換
+// ========================================
+
+function blobToDataURL(blob) {
+
+  return new Promise((resolve, reject) => {
+
+    const reader = new FileReader();
+
+    reader.onload = () => resolve(reader.result);
+
+    reader.onerror = () => {
+      reject(new Error("画像の読み込みに失敗しました。"));
+    };
+
+    reader.readAsDataURL(blob);
+
+  });
+
+}
+
+// ========================================
+// 自動画像圧縮機能
+// ========================================
+
+async function compressImage(file) {
+
+  if (!file) {
+    return null;
+  }
+
+  // 20MBを超える画像は受け付けない
+  if (file.size > MAX_UPLOAD_SIZE) {
+    throw new Error(
+      "20MBを超える画像は選択できません。"
+    );
+  }
+
+  const allowedTypes = [
+    "image/jpeg",
+    "image/png",
+    "image/webp"
+  ];
+
+  if (!allowedTypes.includes(file.type)) {
+    throw new Error(
+      "JPEG・PNG・WebP形式の画像を選択してください。"
+    );
+  }
+
+  // 画像を読み込む
+  let bitmap;
+
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error(
+      "画像を読み込めませんでした。別の画像を選択してください。"
+    );
+  }
+
+  try {
+
+    let width = bitmap.width;
+    let height = bitmap.height;
+
+    // 長辺を最大1200ピクセルにする
+    const scale = Math.min(
+      1,
+      MAX_IMAGE_WIDTH / Math.max(width, height)
+    );
+
+    width = Math.max(1, Math.round(width * scale));
+    height = Math.max(1, Math.round(height * scale));
+
+    const canvas = document.createElement("canvas");
+
+    canvas.width = width;
+    canvas.height = height;
+
+    const context = canvas.getContext("2d");
+
+    if (!context) {
+      throw new Error("画像処理を開始できませんでした。");
+    }
+
+    // JPEGの透明部分を白背景にする
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, width, height);
+
+    context.drawImage(
+      bitmap,
+      0,
+      0,
+      width,
+      height
+    );
+
+    let bestBlob = null;
+
+    // 目標容量になるまで画質を調整
+    // それでも大きい場合は解像度も下げる
+    for (let resize = 0; resize < 6; resize++) {
+
+      for (
+        let quality = INITIAL_IMAGE_QUALITY;
+        quality >= 0.35;
+        quality -= 0.1
+      ) {
+
+        const blob = await canvasToBlob(
+          canvas,
+          quality
+        );
+
+        if (!bestBlob || blob.size < bestBlob.size) {
+          bestBlob = blob;
+        }
+
+        if (blob.size <= TARGET_IMAGE_SIZE) {
+
+          return {
+            dataURL: await blobToDataURL(blob),
+            originalSize: file.size,
+            compressedSize: blob.size,
+            width: canvas.width,
+            height: canvas.height
+          };
+
+        }
+
+      }
+
+      // 目標サイズに達しない場合、
+      // 幅と高さを80%に縮小する
+      const nextWidth = Math.max(
+        1,
+        Math.round(canvas.width * 0.8)
+      );
+
+      const nextHeight = Math.max(
+        1,
+        Math.round(canvas.height * 0.8)
+      );
+
+      if (
+        nextWidth === canvas.width &&
+        nextHeight === canvas.height
+      ) {
+        break;
+      }
+
+      const smallerCanvas =
+        document.createElement("canvas");
+
+      smallerCanvas.width = nextWidth;
+      smallerCanvas.height = nextHeight;
+
+      const smallerContext =
+        smallerCanvas.getContext("2d");
+
+      if (!smallerContext) {
+        break;
+      }
+
+      smallerContext.drawImage(
+        canvas,
+        0,
+        0,
+        nextWidth,
+        nextHeight
+      );
+
+      canvas.width = nextWidth;
+      canvas.height = nextHeight;
+
+      context.drawImage(
+        smallerCanvas,
+        0,
+        0
+      );
+
+    }
+
+    // 500KB以下にできなかった場合
+    if (!bestBlob || bestBlob.size > TARGET_IMAGE_SIZE) {
+      throw new Error(
+        "この画像は500KB以下に圧縮できませんでした。別の画像を選択してください。"
+      );
+    }
+
+    return {
+      dataURL: await blobToDataURL(bestBlob),
+      originalSize: file.size,
+      compressedSize: bestBlob.size,
+      width: canvas.width,
+      height: canvas.height
+    };
+
+  } finally {
+    bitmap.close();
   }
 
 }
 
 // ========================================
-// 表示モード切り替え
+// 写真選択時に自動圧縮
+// ========================================
+
+document.getElementById("photo")
+.addEventListener("change", async function(event) {
+
+  const file = event.target.files[0];
+
+  const info = document.getElementById("imageInfo");
+  const saveButton = document.getElementById("saveButton");
+
+  const version = ++compressionVersion;
+
+  compressedImage = null;
+  compressionError = false;
+
+  info.replaceChildren();
+
+  if (!file) {
+    info.style.display = "none";
+    compressionPending = false;
+    saveButton.disabled = false;
+    return;
+  }
+
+  compressionPending = true;
+  saveButton.disabled = true;
+
+  info.style.display = "block";
+  info.textContent = "画像を自動圧縮しています...";
+
+  try {
+
+    const result = await compressImage(file);
+
+    if (version !== compressionVersion) {
+      return;
+    }
+
+    compressedImage = result.dataURL;
+
+    const reduction = (
+      (1 - result.compressedSize / result.originalSize)
+      * 100
+    ).toFixed(1);
+
+    info.replaceChildren();
+
+    const title = document.createElement("strong");
+    title.textContent = "✅ 自動圧縮が完了しました";
+
+    const details = document.createElement("p");
+
+    details.textContent =
+      "圧縮前：" +
+      formatFileSize(result.originalSize) +
+      "\n圧縮後：" +
+      formatFileSize(result.compressedSize) +
+      "\n削減率：" +
+      reduction +
+      "%\n画像サイズ：" +
+      result.width +
+      " × " +
+      result.height +
+      " px";
+
+    details.style.whiteSpace = "pre-line";
+
+    const preview = document.createElement("img");
+
+    preview.src = compressedImage;
+    preview.alt = "圧縮後の写真";
+
+    info.appendChild(title);
+    info.appendChild(details);
+    info.appendChild(preview);
+
+  } catch (error) {
+
+    if (version !== compressionVersion) {
+      return;
+    }
+
+    compressionError = true;
+
+    info.textContent = "❌ " + error.message;
+
+  } finally {
+
+    if (version === compressionVersion) {
+      compressionPending = false;
+      saveButton.disabled = false;
+    }
+
+  }
+
+});
+
+// ========================================
+// モード切り替え
 // ========================================
 
 function changeMode(mode) {
@@ -596,7 +931,7 @@ function changeMode(mode) {
 }
 
 // ========================================
-// 地図クリック時の処理
+// 地図クリック
 // ========================================
 
 map.on("click", function(event) {
@@ -623,6 +958,16 @@ function openDialog(post = null) {
   document.getElementById("postForm").reset();
 
   document.getElementById("formError").textContent = "";
+
+  document.getElementById("imageInfo").style.display =
+    "none";
+
+  compressionVersion++;
+  compressedImage = null;
+  compressionPending = false;
+  compressionError = false;
+
+  document.getElementById("saveButton").disabled = false;
 
   if (post) {
 
@@ -665,101 +1010,25 @@ function openDialog(post = null) {
 }
 
 // ========================================
-// 投稿フォームを閉じる
+// フォームを閉じる
 // ========================================
 
 function closeDialog() {
+
+  compressionVersion++;
 
   document.getElementById("postDialog").close();
 
   editingId = null;
   selectedLocation = null;
+  compressedImage = null;
+  compressionPending = false;
+  compressionError = false;
 
 }
 
 // ========================================
-// 写真の圧縮
-// ========================================
-
-async function compressImage(file) {
-
-  if (!file) {
-    return null;
-  }
-
-  const allowedTypes = [
-    "image/jpeg",
-    "image/png",
-    "image/webp"
-  ];
-
-  if (!allowedTypes.includes(file.type)) {
-
-    throw new Error(
-      "JPEG・PNG・WebP形式の画像を選択してください。"
-    );
-
-  }
-
-  if (file.size > 5 * 1024 * 1024) {
-
-    throw new Error(
-      "画像は5MB以内にしてください。"
-    );
-
-  }
-
-  const bitmap = await createImageBitmap(file);
-
-  try {
-
-    const maxSize = 600;
-
-    const scale = Math.min(
-      1,
-      maxSize / Math.max(
-        bitmap.width,
-        bitmap.height
-      )
-    );
-
-    const canvas = document.createElement("canvas");
-
-    canvas.width = Math.max(
-      1,
-      Math.round(bitmap.width * scale)
-    );
-
-    canvas.height = Math.max(
-      1,
-      Math.round(bitmap.height * scale)
-    );
-
-    const context = canvas.getContext("2d");
-
-    context.drawImage(
-      bitmap,
-      0,
-      0,
-      canvas.width,
-      canvas.height
-    );
-
-    return canvas.toDataURL(
-      "image/jpeg",
-      0.65
-    );
-
-  } finally {
-
-    bitmap.close();
-
-  }
-
-}
-
-// ========================================
-// 投稿の保存
+// 投稿を保存
 // ========================================
 
 document.getElementById("postForm")
@@ -782,11 +1051,10 @@ document.getElementById("postForm")
   const description =
     document.getElementById("description").value.trim();
 
-  const photo =
-    document.getElementById("photo").files[0];
-
   const errorElement =
     document.getElementById("formError");
+
+  errorElement.textContent = "";
 
   if (!title || !description) {
 
@@ -794,7 +1062,6 @@ document.getElementById("postForm")
       "タイトルと説明を入力してください。";
 
     return;
-
   }
 
   if (!selectedLocation) {
@@ -803,104 +1070,98 @@ document.getElementById("postForm")
       "地図上の位置を選択してください。";
 
     return;
+  }
+
+  if (compressionPending) {
+
+    errorElement.textContent =
+      "画像の圧縮が完了するまでお待ちください。";
+
+    return;
+  }
+
+  if (compressionError) {
+
+    errorElement.textContent =
+      "画像の圧縮に失敗しています。別の写真を選択してください。";
+
+    return;
+  }
+
+  const existingPost = editingId
+    ? posts.find(post => post.id === editingId)
+    : null;
+
+  if (
+    editingId &&
+    (!existingPost || existingPost.ownerId !== ownerId)
+  ) {
+
+    errorElement.textContent =
+      "この投稿を編集する権限がありません。";
+
+    return;
+  }
+
+  const now = new Date().toISOString();
+
+  const postData = {
+
+    id: existingPost?.id || crypto.randomUUID(),
+
+    title: title,
+
+    category: category,
+
+    level: level,
+
+    kind: kind,
+
+    description: description,
+
+    lat: selectedLocation.lat,
+
+    lng: selectedLocation.lng,
+
+    image: compressedImage || existingPost?.image || null,
+
+    ownerId: ownerId,
+
+    createdAt: existingPost?.createdAt || now,
+
+    updatedAt: now
+
+  };
+
+  const previousPosts = [...posts];
+
+  if (editingId) {
+
+    posts = posts.map(post => {
+      return post.id === editingId ? postData : post;
+    });
+
+  } else {
+
+    posts.push(postData);
 
   }
 
-  try {
+  if (!savePosts()) {
 
-    const existingPost = editingId
-      ? posts.find(post => post.id === editingId)
-      : null;
+    posts = previousPosts;
 
-    if (
-      editingId &&
-      (!existingPost || existingPost.ownerId !== ownerId)
-    ) {
-
-      throw new Error(
-        "この投稿を編集する権限がありません。"
-      );
-
-    }
-
-    const image = photo
-      ? await compressImage(photo)
-      : existingPost?.image || null;
-
-    const now = new Date().toISOString();
-
-    const postData = {
-
-      id: existingPost?.id || crypto.randomUUID(),
-
-      title: title,
-
-      category: category,
-
-      level: level,
-
-      kind: kind,
-
-      description: description,
-
-      lat: selectedLocation.lat,
-
-      lng: selectedLocation.lng,
-
-      image: image,
-
-      ownerId: ownerId,
-
-      createdAt: existingPost?.createdAt || now,
-
-      updatedAt: now
-
-    };
-
-    const previousPosts = [...posts];
-
-    if (editingId) {
-
-      posts = posts.map(post => {
-
-        if (post.id === editingId) {
-          return postData;
-        }
-
-        return post;
-
-      });
-
-    } else {
-
-      posts.push(postData);
-
-    }
-
-    if (!savePosts()) {
-
-      posts = previousPosts;
-
-      return;
-
-    }
-
-    renderPosts();
-
-    closeDialog();
-
-    changeMode("view");
-
-  } catch (error) {
-
-    errorElement.textContent = error.message;
-
+    return;
   }
+
+  renderPosts();
+  closeDialog();
+  changeMode("view");
 
 });
 
 // ========================================
-// 投稿の削除
+// 投稿削除
 // ========================================
 
 function deletePost(id) {
@@ -912,7 +1173,6 @@ function deletePost(id) {
     alert("この投稿は削除できません。");
 
     return;
-
   }
 
   if (!confirm("この投稿を削除しますか？")) {
@@ -928,17 +1188,15 @@ function deletePost(id) {
     posts = previousPosts;
 
     return;
-
   }
 
   map.closePopup();
-
   renderPosts();
 
 }
 
 // ========================================
-// 日付処理
+// 日付
 // ========================================
 
 function formatDate(dateString) {
@@ -961,16 +1219,15 @@ function isRecent(dateString) {
     return false;
   }
 
-  const difference =
-    Date.now() - date.getTime();
+  const difference = Date.now() - date.getTime();
 
   return difference >= 0 &&
-         difference <= 30 * 24 * 60 * 60 * 1000;
+    difference <= 30 * 24 * 60 * 60 * 1000;
 
 }
 
 // ========================================
-// マーカーの作成
+// マーカー
 // ========================================
 
 function createMarker(post) {
@@ -994,7 +1251,6 @@ function createMarker(post) {
     `,
 
     iconSize: [22, 22],
-
     iconAnchor: [11, 11]
 
   });
@@ -1025,7 +1281,7 @@ function createElement(tag, text = "", className = "") {
 }
 
 // ========================================
-// 投稿の詳細表示
+// 投稿詳細
 // ========================================
 
 function createPopup(post) {
@@ -1042,47 +1298,45 @@ function createPopup(post) {
     const image = document.createElement("img");
 
     image.src = post.image;
-
     image.alt = "投稿された現地写真";
-
     image.className = "popup-image";
 
     container.appendChild(image);
 
   }
 
-  const title = createElement("h3", post.title);
-
-  container.appendChild(title);
-
-  const category = createElement(
-    "p",
-    "カテゴリー：" + categoryNames[post.category]
+  container.appendChild(
+    createElement("h3", post.title)
   );
 
-  container.appendChild(category);
-
-  const level = createElement(
-    "p",
-    "危険度：" + levelNames[post.level]
+  container.appendChild(
+    createElement(
+      "p",
+      "カテゴリー：" + categoryNames[post.category]
+    )
   );
 
-  container.appendChild(level);
-
-  const description = createElement(
-    "p",
-    post.description,
-    "popup-description"
+  container.appendChild(
+    createElement(
+      "p",
+      "危険度：" + levelNames[post.level]
+    )
   );
 
-  container.appendChild(description);
-
-  const date = createElement(
-    "small",
-    "更新日時：" + formatDate(post.updatedAt)
+  container.appendChild(
+    createElement(
+      "p",
+      post.description,
+      "popup-description"
+    )
   );
 
-  container.appendChild(date);
+  container.appendChild(
+    createElement(
+      "small",
+      "更新日時：" + formatDate(post.updatedAt)
+    )
+  );
 
   if (!isRecent(post.updatedAt)) {
 
@@ -1130,7 +1384,6 @@ function createPopup(post) {
     };
 
     actions.appendChild(editButton);
-
     actions.appendChild(deleteButton);
 
     container.appendChild(actions);
@@ -1142,14 +1395,14 @@ function createPopup(post) {
 }
 
 // ========================================
-// 投稿の検索・絞り込み
+// 検索・絞り込み
 // ========================================
 
 function getFilteredPosts() {
 
   const keyword =
     document.getElementById("searchInput")
-    .value.trim().toLowerCase();
+      .value.trim().toLowerCase();
 
   const category =
     document.getElementById("filterCategory").value;
@@ -1173,8 +1426,7 @@ function getFilteredPosts() {
       String(post.description || "")
     ).toLowerCase();
 
-    const matchesKeyword =
-      text.includes(keyword);
+    const matchesKeyword = text.includes(keyword);
 
     const matchesCategory =
       category === "all" ||
@@ -1193,7 +1445,7 @@ function getFilteredPosts() {
   }).sort((a, b) => {
 
     return new Date(b.updatedAt) -
-           new Date(a.updatedAt);
+      new Date(a.updatedAt);
 
   });
 
@@ -1206,11 +1458,9 @@ function getFilteredPosts() {
 function renderPosts() {
 
   markerLayer.clearLayers();
-
   markers.length = 0;
 
-  const list =
-    document.getElementById("postList");
+  const list = document.getElementById("postList");
 
   list.replaceChildren();
 
@@ -1229,27 +1479,20 @@ function renderPosts() {
     );
 
     return;
-
   }
 
   filteredPosts.forEach(post => {
 
-    // 地図上のマーカー
-
     const marker = createMarker(post);
 
     marker.addTo(markerLayer);
-
     marker.bindPopup(createPopup(post));
 
     markers.push(marker);
 
-    // サイドバーの投稿一覧
-
     const item = document.createElement("div");
 
     item.className = "post";
-
     item.tabIndex = 0;
     item.setAttribute("role", "button");
 
@@ -1302,7 +1545,6 @@ function renderPosts() {
       ) {
 
         event.preventDefault();
-
         showPost();
 
       }
